@@ -52,3 +52,13 @@ User Can define what scheduling type is required by adding it to their config fi
 ```
 >[!NOTE]
 >Default Value will be set if none is defined
+
+
+# notes / findings
+
+- stdatomic exists for builtin on a specific list of supported devices 
+- Flags will need to self fix for COOPERATIVE if atomics are not supported / Error if PREEMTIVE is chosen
+
+## TODO
+- Define a structure for callbacks that need to be defined for the port access / store and load stack frames
+
