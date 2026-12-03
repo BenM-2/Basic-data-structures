@@ -1,5 +1,7 @@
 # RTOS Architecture plan
 
+# Rough architecture 
+![alt text](rtos_blocks.png)
 
 # Features
 
@@ -32,9 +34,21 @@ STB style header where
 ```
 is used to include the implementations otherwise its just the definitions
 
+For the Port interface to deal with stack frames 
+``` c
+#ifdef RTOS_PORT_INTERFACE
+    #include RTOS_PORT_INTERFACE
+#elif defined(RTOS_PREEMPTIVE)
+    #error "RTOS_PREEMPTIVE requires RTOS_PORT_INTERFACE (see Port Requirements)"
+#endif
+```
+
+
 # Scheduling Type
 User Can define what scheduling type is required by adding it to their config file by adding either 
 ``` c
 #define RTOS_PREMPTIVE
 #define RTOS_COOP
 ```
+>[!NOTE]
+>Default Value will be set if none is defined
