@@ -2,6 +2,9 @@
  * @file RTOS.h
  * @author Ben Marples
  */
+// dev
+#include "RTOS_PORT_INTERFACE_TEMPLATE.h"
+
 // Typing -----------------------------------------
 // #include "stdatomic.h"
 #ifndef RTOS_TYPES
@@ -52,6 +55,11 @@ typedef struct RTOS_task_info
     void *Task_Params;
     RTOS_u32int Priority;
     volatile RTOS_TASK_STATE task_state;
+    union 
+    {
+        RTOS_u32int wake_tick;
+    };
+    
 } RTOS_task_info;
 
 typedef struct RTOS_Task
@@ -97,6 +105,10 @@ typedef struct RTOS_Task
 #define RTOS_MAX_QUEUE_CAPACITY 512
 #endif // RTOS_MAX_QUEUE_CAPACITY
 
+#ifndef RTOS_MAX_DELAY_LIST_CAPACITY
+#define RTOS_MAX_DELAY_LIST_CAPACITY RTOS_MAX_QUEUE_CAPACITY
+#endif //RTOS_MAX_DELAY_LIST_CAPACITY
+
 // Timing 
 #ifndef RTOS_MAX_WAIT
 #define RTOS_MAX_WAIT 4294967295
@@ -106,7 +118,7 @@ typedef struct RTOS_Task
 #define RTOS_IMPLEMENTATIONS
 #ifdef RTOS_IMPLEMENTATIONS
 // Tick Timer
-static RTOS_u32int timer;
+static RTOS_u32int RTOS_interal_tick;
 // Task Queues
 static RTOS_u8int task_queue_data[RTOS_MAX_QUEUE_CAPACITY * sizeof(RTOS_Task)];
 static Queue task_queue = {
@@ -115,6 +127,8 @@ static Queue task_queue = {
     .writeIndex = 0,
     .readIndex = 0,
 };
+
+static RTOS_Task* delay_arr[RTOS_MAX_DELAY_LIST_CAPACITY];
 
 #endif
 // Function signatures
@@ -182,8 +196,56 @@ RTOS_err RTOS_delay_until();  // NOT IMPLEMENTED
  *
  * @see RTOS_port_request_switch, RTOS_switch_context, RTOS_get_ticks
  */
-void RTOS_tick(void)
+static inline void RTOS_tick(void)
 {
+    RTOS_u32int require_switch = 0;
+    RTOS_irq_state s = RTOS_ENTER_CRITICAL();
+
+    // Step 1
+    RTOS_interal_tick++;
+
+    // Step 2
+    for (RTOS_s32int x =0; x < RTOS_MAX_DELAY_LIST_CAPACITY; x++)
+    {
+        if (delay_arr[x] == NULL)
+        {
+            continue;
+        }
+
+        if ((delay_arr[x]->info->wake_tick - RTOS_interal_tick) <= 0)
+        {
+            task = delay_arr[x];
+            task->info->task_state = RTOS_TASK_STATE_READY;
+            // include task into highest priority
+        }
+    }
+
+    // if time slice == 0
+    // check through remaining list of tasks
+
+    // Load heighest priority 
+
+    // END of critical section
+    RTOS_EXIT_CRITICAL();
+
+    // Does User hoock exist
+    #ifdef RTOS_USER_HOOK
+    RTOS_USER_HOOK();
+    #endif
+
+    // If in Pre-Emptive
+    #ifdef RTOS_PREEMPTIVE
+    if (require_switch)
+    {
+        if (scheduler_locked) 
+        {
+            switch_pending = 1;
+        }
+        else
+        {
+            RTOS_port_request_switch();
+        }
+    }
 
 }
 
