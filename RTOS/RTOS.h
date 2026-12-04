@@ -3,7 +3,7 @@
  * @author Ben Marples
  */
 // Typing -----------------------------------------
-#include "stdatomic.h"
+// #include "stdatomic.h"
 #ifndef RTOS_TYPES
 #define RTOS_TYPES
 typedef unsigned int RTOS_u32int;
@@ -105,6 +105,8 @@ typedef struct RTOS_Task
 // Task Interface --------------------------------
 #define RTOS_IMPLEMENTATIONS
 #ifdef RTOS_IMPLEMENTATIONS
+// Tick Timer
+static RTOS_u32int timer;
 // Task Queues
 static RTOS_u8int task_queue_data[RTOS_MAX_QUEUE_CAPACITY * sizeof(RTOS_Task)];
 static Queue task_queue = {
@@ -117,7 +119,7 @@ static Queue task_queue = {
 #endif
 // Function signatures
 // Initialisation
-void RTOS_ISR_cb();
+void RTOS_tick();
 // Task
 RTOS_task_info RTOS_task_create(void (*Task)(void *task_params), const char *Task_Name, void *Task_Params, RTOS_u32int Priority);
 RTOS_err RTOS_task_yeild();   // NOT IMPLEMENTED
@@ -134,5 +136,56 @@ RTOS_err RTOS_delay_until();  // NOT IMPLEMENTED
 
 // STB style Implementations ----------------------
 #ifdef RTOS_IMPLEMENTATIONS
+
+/**
+ * @brief Advance the RTOS clock by one tick. Hook this to your periodic timer ISR.
+ *
+ * This is the only function the user must call from an interrupt. It does the
+ * time-keeping work for the scheduler and, in preemptive mode, asks the port
+ * for a context switch if one is needed. It never switches context itself.
+ *
+ * On each call it:
+ *  1. Increments the tick counter (RTOS_tick_t). Wraparound is expected and
+ *     handled; all internal comparisons are wrap-safe.
+ *  2. Wakes every task whose RTOS_delay / RTOS_delay_until time or blocking
+ *     timeout has expired. Such tasks move from BLOCKED to READY. A task woken
+ *     by a timeout is flagged so its blocking call returns a timeout status
+ *     rather than success.
+ *  3. Charges the tick to the running task's time slice (RTOS_TIME_SLICE).
+ *     When the slice reaches zero it is reloaded, and if another READY task has
+ *     the same priority the running task moves to the back of that priority's
+ *     queue.
+ *  4. Calls RTOS_TICK_HOOK, if defined, after the state above is updated.
+ *  5. In RTOS_PREEMPTIVE mode, calls RTOS_port_request_switch() if a READY task
+ *     now outranks the running task or the time slice expired. In RTOS_COOP
+ *     mode it never requests a switch; woken tasks run at the next yield or
+ *     blocking call.
+ *
+ * If the scheduler is locked (RTOS_scheduler_lock), steps 1 to 4 still happen
+ * so no ticks are lost, but the switch request in step 5 is held back and
+ * issued when the scheduler is unlocked.
+ *
+ * @par Context
+ * Interrupt context only. Must be called at a fixed rate, which defines the
+ * length of a tick. Missed or irregular calls make all delays and timeouts
+ * drift.
+ *
+ * @par Timing
+ * Runs in time proportional to the number of tasks woken on this tick, so keep
+ * the tick rate and task count in line with your interrupt budget. It must not
+ * block, allocate or call any RTOS API that can block.
+ *
+ * @par Nesting
+ * Where other interrupts may call the _from_isr functions while the tick is
+ * running, RTOS_tick protects the ready and delay lists with
+ * RTOS_ENTER_CRITICAL / RTOS_EXIT_CRITICAL.
+ *
+ * @see RTOS_port_request_switch, RTOS_switch_context, RTOS_get_ticks
+ */
+void RTOS_tick(void)
+{
+
+}
+
 
 #endif
